@@ -1,121 +1,68 @@
-# FixFlow
+FixFlow
 
-AI maintenance request triage for student housing (MIST 5400, Track 2: Product).
-A tenant describes a problem in their own words, FixFlow asks up to 3 targeted follow-up questions,
-and the property manager gets a complete, prioritized work order with the right trade to dispatch.
+AI maintenance request triage for student housing. MIST 5400, Fall 2026, Track 2: Product. Group 5: Mason, Katie, Brian and Tim.
 
-## What's in this folder
+Live app: https://fixflow-uga.streamlit.app
 
-| File | What it does |
-|---|---|
-| `app.py` | The app: tenant portal, manager dashboard, "How it works" page |
-| `fixflow_core.py` | The AI agent (Gemini + system prompt), safety guardrail, business rules, storage |
-| `evaluate.py` | Runs 20 realistic scenarios through the real AI and scores it (for your evaluation slide) |
-| `test_cases.json` | The 20 scenarios and their correct answers (edit or add your own) |
-| `requirements.txt` | Python packages needed |
-| `.streamlit/secrets.toml.example` | Template for your API key |
+Residents describe a maintenance problem in their own words. FixFlow asks up to three targeted follow-up questions, and the property manager receives a complete work order with the urgency, the right trade to dispatch and a response window. We built it as the operations team at Classic City Student Living, a fictional student housing company.
 
-## Step 1: Get a free Gemini API key (5 min)
+Try it (2 minutes)
+Open the live app. If nobody has used it for a while, it can take up to a minute to wake up.
+On Resident portal, type a problem (for example "something smells weird") or tap one of the examples.
+Answer FixFlow's follow-up question. You'll get a receipt with a work order number and the expected response time.
+Open Manager dashboard in the sidebar. The new work order is in the queue, sorted by urgency. You can expand it to see the AI's reasoning, change the AI's call, or update the status.
+Back on Resident portal, the My requests tab shows the status update.
 
-1. Go to **aistudio.google.com** and sign in with a Google account.
-2. Click **Get API key**, then **Create API key**. Copy it.
-3. Keep it private. Don't paste it into slides, group chats, or GitHub.
+The System view panel shows the structured data the AI returns on each turn. Reset demo data in the sidebar restores the sample work orders. If a reply gets stuck, refresh the page.
 
-## Step 2: Run it on your laptop (10 min)
+How it works
+Resident describes the problem in plain words, with an optional photo.
+Safety check (our code): a keyword scan for gas, fire, sparking, CO alarms and flooding shows safety steps right away and forces Emergency.
+AI asks and classifies (Gemini): asks up to 3 questions, then returns a structured work order (category, urgency, location, summary).
+Company rules decide (our code): the category picks the trade and the urgency picks the response window (Emergency within 2 hours, Urgent within 24 hours, Routine within 3 to 5 business days).
+Manager dispatches: the dashboard shows every order sorted by urgency, with the full conversation attached. Managers can override the AI, and the AI's original call is kept.
 
-You need Python 3.10 or newer (python.org). Open a terminal in this folder, then:
+FixFlow does not contact anyone on its own. The manager makes the dispatch decision.
 
-```
+Files
+File	What it does
+app.py	The Streamlit app: Resident portal, Manager dashboard and How it works pages
+fixflow_core.py	Gemini agent and system prompt, safety check, company rules, work order storage
+sample_orders.py	Sample work orders that fill the dashboard for the demo
+evaluate.py	Runs the 20 test scenarios through the real AI and scores the results
+test_cases.json	The 20 scenarios and their correct answers
+requirements.txt	Python packages
+.streamlit/config.toml	App theme
+.streamlit/secrets.toml.example	Template for the Gemini API key
+
+Work orders are saved to a work_orders.json file on the server. That's enough for a prototype; a real deployment would use a database connected to the company's work order system.
+
+Run it locally
+
+You need Python 3.10 or newer and a free Gemini API key from aistudio.google.com.
+
 pip install -r requirements.txt
-```
 
-Make a copy of `.streamlit/secrets.toml.example` named `.streamlit/secrets.toml`, and paste your key in:
+Copy .streamlit/secrets.toml.example to .streamlit/secrets.toml and add your key:
 
-```
-GEMINI_API_KEY = "paste-your-key-here"
-```
+GEMINI_API_KEY = "your-key"
 
 Then start the app:
 
-```
 streamlit run app.py
-```
 
-It opens in your browser. The sidebar should say **AI connected: Gemini (...)** in green.
-If it says **Offline test mode** in red, the key isn't being found. Never demo in offline mode:
-that mode uses keyword rules, not AI.
+The sidebar should say Connected to Gemini. If it says Offline test mode, the key wasn't found, and keyword rules are standing in for the AI. Offline mode is for testing the screens only.
 
-## Step 3: Put it online so anyone can try it (15 min)
+Run the evaluation
+export GEMINI_API_KEY="your-key"      # Windows: set GEMINI_API_KEY=your-key
+python evaluate.py                     # all 20 scenarios
+python evaluate.py --limit 5           # quick check
 
-This gives you a link to share with Professor Yu and to use in the live demo.
+Each scenario runs as a full conversation, with a second Gemini call playing the resident using only the facts in test_cases.json. Results are saved to eval_results.csv (one row per scenario) and eval_summary.md (metrics table). A full run takes about 5 to 10 minutes because of free-tier rate limits.
 
-1. Create a free account at **github.com**. Click **New repository**, name it `fixflow`, make it Public, and create it.
-2. Click **uploading an existing file** and drag in everything in this folder **except** `.streamlit/secrets.toml`.
-   (The `.gitignore` file already excludes it if you use Git.)
-3. Go to **share.streamlit.io**, sign in with GitHub, and click **Create app**.
-4. Pick your `fixflow` repo, branch `main`, main file `app.py`.
-5. Open **Advanced settings**, and in **Secrets** paste: `GEMINI_API_KEY = "your-key"`
-6. Click **Deploy**. In a minute or two you'll have a link like `fixflow-yourname.streamlit.app`.
+Our results (20 scenarios): 6 of 6 emergencies caught, right trade 18 of 20, right urgency 17 of 20, 1 false emergency out of 14 non-emergencies, and 0.6 follow-up questions per request on average. The product write-up covers the full evaluation and what we changed.
 
-Note: free Streamlit apps go to sleep after a few days without visits. Open the link the morning of the demo
-to wake it up. Submitted work orders reset when the app restarts; that's fine for a prototype.
-
-## Step 4: Run the evaluation (for the 8-point evaluation section)
-
-```
-# Mac
-export GEMINI_API_KEY="your-key"
-# Windows (Command Prompt)
-set GEMINI_API_KEY=your-key
-
-python evaluate.py
-```
-
-It runs all 20 scenarios as full conversations (a second AI call plays the tenant using only the facts
-in `test_cases.json`) and writes `eval_summary.md` (metrics table for your slide) and `eval_results.csv`
-(every conversation). Takes about 5 to 10 minutes because of free-tier rate limits.
-Use `python evaluate.py --limit 5` for a quick check.
-
-Good story for the slides: run it, look at the misses, change something (the system prompt's urgency rules
-in `fixflow_core.py`, or a safety keyword), run it again, and show before vs. after. The guide asks for
-"what you found and what you changed." Then add a few results from classmates or roommates trying the live link.
-
-Tip: `python evaluate.py --offline` runs the same scenarios with simple keyword rules instead of AI.
-That's a useful baseline to compare against ("keyword rules got X% of emergencies, FixFlow got Y%").
-
-## Suggested live demo (about 3 minutes of your 10)
-
-1. **Tenant portal**, logged in as Jordan Lee. Type: `my sink is acting weird`.
-   Answer the follow-ups naturally. Point to the "Behind the scenes" panel: real structured JSON from Gemini.
-2. When it completes, read the business rules line: Plumbing → Plumber, Routine → 3 to 5 days.
-3. **Start a new request.** Type: `I smell gas in the kitchen`. The safety alert appears instantly and it skips
-   the questions and goes straight to Emergency.
-4. **Manager dashboard.** Both new orders are at the top, the emergency in red, with the trade, window, and
-   full transcript. Change one to Dispatched.
-5. Optional stretch: attach a photo (the + in the chat box) of a sink or appliance.
-
-Record a 60-second screen recording of this flow beforehand as a backup in case the Wi-Fi fails.
-
-## How it works (for Q&A)
-
-Every turn, the app sends the conversation to Gemini with our system prompt. Gemini must reply in a fixed
-JSON format (structured output): either one more question, or a completed work order with category and
-urgency. Then **our own code** applies the company's rules: category decides the trade, urgency decides the
-dispatch window. A keyword safety guardrail runs before the AI and can force Emergency even if the AI misses it.
-
-## Guardrails (for the ethics slide)
-
-- Keyword safety override for gas, fire, sparking, CO alarms, flooding, and ceiling collapse
-- Instant safety instructions (leave the unit, call 911) shown before the AI responds
-- Hard cap of 3 follow-up questions so tenants don't get stuck
-- Never promises arrival times or costs; no repair advice beyond basic safety steps
-- Full transcript saved so a human can check the AI's reasoning
-- Uses made-up tenants only. On the free Gemini tier, Google may use inputs to improve its products,
-  so a real deployment would need the paid tier before handling real tenant data.
-
-## Troubleshooting
-
-- **"Couldn't reach the AI" / 429 error:** free-tier rate limit. Wait a minute and try again.
-- **Model not found:** the app tries several current Gemini models automatically. To force one, add
-  `GEMINI_MODEL = "model-name"` to your secrets (model names are listed in Google AI Studio).
-- **Reset demo data** in the sidebar clears submitted orders and restores the 3 sample orders.
+Limitations
+A prototype with made-up residents: no login, and work order storage resets when the server restarts.
+Uses Gemini's free tier, so replies can slow down when Google's servers are busy.
+Tested on 20 scenarios plus classmates during the live demo, so the accuracy numbers are a small sample.
